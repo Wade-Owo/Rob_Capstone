@@ -1,127 +1,60 @@
 # Technical Design
 
 ## System context
+The research system will maintain persistent 3D object state in a robot workspace from RGB-D observations. Simulation enables controlled tests; the physical ZED 2i camera is intended for later validation.
 
-The project is a research-oriented perception pipeline for persistent robot workspace awareness. It will take RGB-D observations, identify and track objects, estimate their 3D state, maintain a persistent world model, and expose that state through ROS 2.
-
-PNNL has provided the team with a digital twin package containing a USD lab scene and associated texture assets. The team currently has local access to that package.
-
-## Current system
-
-At Repo Checkpoint 1, the repository contains a small Python scaffold and known-result test used to verify CI. The final perception pipeline has not yet been implemented.
-
-Current tested flow:
+## Current system (December 6, 2026)
+The default branch contains a minimal Python world-state scaffold and a known-result pytest test. `src/world_state.py` provides `update_object(state, object_id, position)`, returning a shallow copy with the supplied ID's position replaced. `tests/test_world_state.py` asserts one existing ID remains and its position changes. It does not perform perception, association, localization, visibility tracking or ROS messaging.
 
 ```text
-sample object state -> update_object(...) -> updated object state -> pytest known-result assertion
+Supplied ID + 3D position -> update_object -> dictionary -> pytest assertion
 ```
 
-Planned product flow:
+The team has reported successful headless digital-twin data generation on HPC, including 70 initial labeled test images, 500 training images and three continuous sequences (reported 566 frames at 30 FPS; confirm exact per-sequence counts). The ZED 2i has arrived. A YOLO perception prototype and a benchmark scaffold exist outside the verified main implementation; no reproducible full-pipeline run is established. Draft PR #10 contains ROS 2 package skeletons and message definitions; it is not merged. RFCs on the default branch document proposed approaches, not implemented or accepted decisions.
 
+## Planned architecture (not implemented)
 ```text
-PNNL digital twin in Isaac Sim
-        -> simulated RGB-D / scene observations
-        -> perception / segmentation
-        -> object identity + 3D state
-        -> persistent world state
-        -> reusable ROS 2 interface
+Isaac Sim / ZED 2i -> synchronized RGB-D + calibration + timestamps
+                       |                         |
+                       v                         v
+                  RTAB-Map / SLAM          perception / tracking
+                  camera pose + map        instance masks + IDs
+                       |                         |
+                       +------> 3D localization <-+
+                                  |
+                                  v
+                      persistent world-state store
+                                  |
+                                  v
+                       ROS 2 queries / visualization
 ```
-
-## Current integration work
-
-- Wade: investigate running Isaac Sim on HPC and verify the provided digital twin.
-- Wade and Arstanbek: establish the ROS 2 environment.
-- Carter and Haddy: compare candidate vision models and setup requirements against the selected Isaac Sim, ROS 2, Ubuntu, and GPU environment.
-- CJ: maintain project coordination and sprint/status reporting.
-
-## Components
-
-### PNNL digital twin
-The partner-provided simulation package contains a USD lab scene and associated texture assets. It is treated as an external project asset and is not committed to this public repository unless redistribution is explicitly approved.
-
-### Isaac Sim / HPC environment
-The intended simulation environment is Isaac Sim 6.1 running on the agreed HPC infrastructure.
-
-This has **not yet been validated**. The team still needs to confirm HPC compatibility and successfully open the partner-provided USD scene there.
-
-### RGB-D input
-The project will eventually consume synchronized RGB and depth observations from a physical RGB-D camera and/or an approved simulated source. The initial walking skeleton is expected to use simulated scene data.
-
-### Perception
-The perception component will run a selected vision model to detect or segment relevant workspace objects. Model selection is currently open and depends partly on environment compatibility.
-
-### Tracking and state update
-This component will associate observations with persistent object identities and update state over time.
-
-### Persistent world state
-This component stores the current and last-known state of tracked objects. The final representation is intentionally deferred while the team's RFC on world-state representation is still Proposed.
-
-### ROS 2 interface
-The final system will expose world-state information through a reusable ROS 2 interface so downstream behavior does not depend directly on perception implementation details.
 
 ## Interfaces and contracts
+| Component | Planned input | Planned output / validation |
+| --- | --- | --- |
+| Sensor source | Approved simulation or live camera | Paired stamped RGB/depth, camera intrinsics, TF/pose if available; confirm alignment and units |
+| SLAM | RGB-D, intrinsics, transforms, odometry as required | Map-frame pose/TF and map; replay a calibrated sequence |
+| Perception | RGB sequence, model configuration, prompts as needed | Per-instance mask, track ID, timestamp, class/confidence if available |
+| Localizer | Mask, aligned depth, calibration, camera-to-map transform | Map-frame 3D observation with track ID and timestamp |
+| World state | Localized object observations | Stable ID, label, last-known pose, visibility, last seen time, optional relationships |
+| Output | World-state snapshot and map/TF | Inspectable ROS 2 message/query or visualization |
 
-The final ROS 2 topic/message/service names are not yet decided.
-
-The minimum planned object/world-state record contains:
-
-- persistent object identifier;
-- semantic label/class;
-- 3D position or pose;
-- observation timestamp;
-- visibility/state information;
-- confidence when available.
+Exact message/topic names, QoS, calibration, timestamps, frame conventions and units must be agreed before integration. Depth should be interpreted in documented units and positions represented in meters in an agreed common frame. SAM 2 masks alone do not provide class or 3D identity.
 
 ## Data model
+The current dictionary maps a supplied string ID to `{"position": (x, y, z)}`. It is a tested baseline, not the final representation. The persistent world-state RFC (finalized November 25, still Proposed) compares a graph approach with simpler alternatives. Validate identity updates, occlusion/reappearance, relationship changes and query latency before committing to the final model.
 
-The final data model is intentionally deferred pending the world-state RFC decision.
+## Deployment and production target
+The Checkpoint 1 research target remains Isaac Sim / OSU HPC with an approved simulated scene observation through perception and world-state update to inspectable output. Simulation data generation is working per team reports, but the complete walking skeleton has not been deployed from a named commit. Do not substitute a passing scaffold test for a deployed research pipeline.
 
-The current Python scaffold uses a dictionary keyed by object ID only to provide a real testable behavior for CI. It is not the final architectural choice.
-
-## Production target
-
-For this research project, the planned Week 10 walking skeleton is:
-
-```text
-PNNL-provided digital twin in Isaac Sim
-        -> simulated scene observation
-        -> initial perception step
-        -> object/world-state update
-        -> inspectable output
-```
-
-The intended execution target is the HPC environment the team is currently evaluating with PNNL.
-
-The team has the digital twin, but Isaac Sim execution on HPC has not yet been validated. The exact GPU, driver, Ubuntu, CUDA, ROS 2 configuration, and sample-data path remain open until the environment is successfully tested.
-
-**Owner for Isaac Sim/HPC setup:** Wade Owojori  
-**ROS 2 setup:** Wade Owojori and Arstanbek Bulanbekov  
-**Vision-model compatibility research:** Carter Cripe and Haddy Alnasser  
-**Target date to update this section with the verified environment:** 2026-11-08
-
-If the intended HPC environment cannot support Isaac Sim 6.1, the team will raise that result with PNNL and the instruction team and document the agreed equivalent environment or milestone instead of claiming the target is working.
+Next steps: agree exact software versions; validate one replayable RGB-D sample; test each component and shared interface separately; integrate a thin replay-to-state path on HPC; save the job log, configuration, input manifest and output tied to the commit. Proposed coordination owner: CJ Chavez, with Wade (simulation/HPC), Arstanbek (SLAM/ROS), Carter (evaluation), CJ (perception/camera), and Haddy (world state). Confirm the revised milestone with PNNL and instruction team; any alternative target needs documented agreement.
 
 ## Staging and rollback
+Use approved recorded or synthetic fixtures locally and in CI before testing on HPC. Schema/interface and environment changes require reviewed PRs and relevant tests. Keep the previous working config and input manifest; revert a merged PR to restore the last known-good commit. Do not force-push main. Save run logs separately from source control.
 
-Until the HPC environment is working, changes are exercised using local/sample-data tests and CI.
-
-Once the simulation environment is available, integration changes will be exercised against the PNNL-provided digital twin before they are treated as part of the working pipeline.
-
-Repository changes can be rolled back by reverting the merged pull request or restoring the last known-good commit.
-
-## Decisions deferred on purpose
-
-- Final persistent world-state representation, pending RFC review and prototype validation.
-- Final ROS 2 interface shape.
-- Final perception/tracking model.
-- Final detection-distance and object-count targets.
-- Final physical-vs-simulated data mix.
-
-## Open technical questions
-
-- Can Isaac Sim 6.1 run reliably on the assigned HPC GPU/driver stack?
-- Does the USD scene resolve all texture and asset paths in the HPC environment?
-- Which supported ROS 2/Ubuntu pairing will the team use?
-- Which vision model fits the final compute environment?
-- What simulated RGB-D/sensor data will be generated from Isaac Sim?
-- What quantitative tracking, detection, and occlusion metrics will PNNL expect?
+## Deferred decisions and open technical questions
+- Compatible Isaac Sim / ROS 2 / Ubuntu / CUDA / driver versions, SAM 2 and ZED SDK; Jazzy is a candidate, not confirmed.
+- Required depth/calibration/pose metadata and RTAB-Map odometry mode; how to validate the sequence.
+- Model variant, prompting, tracking and semantic labels; fixed evaluation subset.
+- 3D localization owner and interface; graph versus dictionary, persistence policy, occlusion behavior and ROS 2 contract.
+- Partner-approved metrics, detection range, objects per frame and real-camera validation scope.

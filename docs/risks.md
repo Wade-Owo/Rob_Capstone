@@ -1,25 +1,24 @@
 # Risk Register
 
-This is the project's single risk register.
+Single project risk register, updated December 6, 2026. Owners below are proposed based on current responsibilities; confirm at the next team meeting.
 
-| Rank | Risk / external prerequisite | Owner | Status / mitigation |
+| Rank | Risk | Owner | Status / mitigation |
 | --- | --- | --- | --- |
-| High | Isaac Sim 6.1 has not yet been verified on the intended HPC hardware/software environment. | Wade Owojori | Check GPU/driver/OS compatibility, start Isaac Sim, then test the partner-provided USD scene. Target update: 2026-11-08. |
-| High | The PNNL-provided USD scene may have texture or asset references that do not resolve after moving to HPC. | Wade Owojori | Load the scene on HPC and verify expected geometry/textures before building integration work around it. |
-| High | The Week 10 execution environment is not yet fully verified. | CJ Chavez | Record the actual working compute target in `docs/design.md` once the Isaac Sim/HPC check is complete; escalate early if an equivalent milestone is needed. |
-| High | The full end-to-end perception pipeline does not exist yet. | Haddy Alnasser | Use a real tested scaffold for CI now, then replace it incrementally with real components as the environment comes online. |
-| Medium | Isaac Sim, Ubuntu, ROS 2, GPU/CUDA, and vision-model requirements may conflict. | Carter Cripe / Haddy Alnasser | Compare candidate vision-model requirements only after the HPC/ROS environment is known; avoid committing to a model that does not fit the runtime. |
-| Medium | Physical RGB-D camera delivery/integration may be delayed. | CJ Chavez | Continue initial development using the provided digital twin and simulated data. |
-| Medium | The persistent world-state representation is still open and could cause rework if downstream components depend on it too early. | Haddy Alnasser | Complete RFC review and prototype validation before treating the representation as stable. |
-| Medium | Prior direct commits to `main` weaken review traceability. | CJ Chavez | From this checkpoint forward, use branches, reviewed PRs, and passing CI before merge. Do not rewrite history. |
-| Low | Partner-provided assets or confidential information could be published accidentally through the public repository or external AI tools. | Wade Owojori | Keep the digital twin and any restricted partner material outside the public repository unless redistribution is explicitly approved. |
+| High | Software versions across Isaac Sim, ROS 2, RTAB-Map, SAM 2 and ZED SDK may be incompatible. | Wade Owojori / Arstanbek Bulanbekov | Record exact installed versions and supported combinations; run independent smoke tests; agree a stack or bridge. |
+| High | The end-to-end research walking skeleton has not been deployed. | CJ Chavez / team | Agree the smallest replay-to-state path, integration order and revised date; record an HPC job log and output. |
+| High | Simulation sequences may lack synchronized metric depth, calibration, timestamps, pose or TF needed for SLAM and 3D localization. | Wade Owojori / Arstanbek Bulanbekov | Inventory and validate one sequence before integration; request missing outputs from the simulation owner. |
+| High | Broad tasks and delayed handoffs can leave components untested until integration. | Haddy Alnasser / team | Use weekly deliverables with concrete evidence, pairwise handoffs and early blocker escalation. |
+| Medium | The YOLO baseline or planned SAM 2 approach may not generalize to live camera data or maintain instance identity. | CJ Chavez / Carter Cripe | Freeze evaluation split, compare metrics and test recorded sequences; validate ZED data after simulation baseline. |
+| Medium | World-state representation and localization contract are not finalized. | Haddy Alnasser | Test dictionary baseline against proposed graph; agree shared observation schema and localization ownership. |
+| Medium | Direct commits and unmerged draft code weaken review traceability. | Team | Preserve history; use reviewed PRs and green CI for future changes, link issues/artifacts and review evidence. |
+| Medium | Restricted partner data may be redistributed accidentally. | Wade Owojori / team | Keep archives outside public Git until explicit approval; document approved access, provenance and reproducibility. |
 
 ## External prerequisites
-
-| Prerequisite | Owner / requester | Status |
+| Prerequisite | Requester / date | Status and next step |
 | --- | --- | --- |
-| PNNL digital twin package | PNNL provided; team has local access | Available |
-| Isaac Sim 6.1 on HPC | Wade Owojori | Not yet verified; target update 2026-11-08 |
-| ROS 2 environment | Wade Owojori and Arstanbek Bulanbekov | Setup in progress |
-| Physical RGB-D camera | CJ Chavez coordinating with partner/instructors | Delivery/integration pending |
-| Final environment details for model selection | Carter Cripe and Haddy Alnasser depend on HPC/ROS result | Pending |
+| PNNL USD twin and textures | Team; supplied before Checkpoint 1 | Available; headless image generation reported. Keep external. |
+| HPC allocation / Isaac Sim | Wade; requested before Checkpoint 1 | Simulation used; exact GPU/driver/OS/Isaac Sim versions and full-pipeline run pending. |
+| Compatible ROS 2 stack | Wade / Arstanbek; PNNL requested version matrix Dec 2 | Candidate distributions discussed; verify bridge and dependencies, then agree versions. |
+| ZED 2i physical camera | CJ / team; requested before Checkpoint 1 | Received Nov 24; SDK/wrapper compatibility and calibrated stream pending. |
+| Partner approval for data redistribution | Team; date of any formal request not recorded | Not established; obtain written permission before publishing archives. |
+| Partner/instruction team milestone and evaluation agreement | CJ / team; target recorded at Checkpoint 1; PNNL feedback Dec 2 | Revised date, test ranges, data needs and shipping acceptance remain to be confirmed. |
