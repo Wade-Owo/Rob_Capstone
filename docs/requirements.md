@@ -1,95 +1,38 @@
 # Requirements
 
 ## Problem statement
-
-The project will build a persistent perception system for a robot workspace. The system should use RGB-D observations and computer vision to identify relevant objects, estimate their 3D state, remember that state over time, detect changes, and make the resulting world state available through ROS 2.
-
-PNNL has provided a USD digital twin of the laboratory environment and associated texture assets. The digital twin is the team's initial simulation environment while physical-camera integration is still being established.
+Build a persistent perception system for a robot workspace that uses RGB-D observations to identify relevant objects, estimate their 3D state, preserve that state over time and expose it through ROS 2. PNNL supplied a lab digital twin; headless simulation has produced test and training imagery. The ZED 2i camera arrived November 24, 2026, but live-camera integration is not yet verified.
 
 ## Functional requirements
-
-### FR1: Load or receive RGB-D scene observations
-The system shall accept RGB and depth observations from the selected physical camera or an approved simulated source.
-
-**Acceptance criterion:** The first walking-skeleton pipeline can consume one approved simulated or recorded scene observation without error.
-
-### FR2: Detect or segment relevant objects
-The system shall identify relevant workspace objects using a selected vision model such as SAM 2 or another model chosen after compatibility testing.
-
-**Acceptance criterion:** On an agreed sample scene, the pipeline produces at least one object detection or segmentation result with an associated identifier or class.
-
-### FR3: Maintain object identity over time
-The system shall maintain a persistent identifier for an object as new observations arrive.
-
-**Acceptance criterion:** Updating an already-known object changes its state without creating a duplicate object identity.
-
-### FR4: Maintain 3D object state
-The system shall store the latest known 3D location and state for tracked objects.
-
-**Acceptance criterion:** A known object's stored 3D position can be updated and queried.
-
-### FR5: Preserve state through temporary occlusion
-The system shall retain the last known state of an object while the object is temporarily not visible.
-
-**Acceptance criterion:** When a tracked object is absent from one or more observations, its identity and last known state remain available.
-
-### FR6: Expose world-state information through ROS 2
-The system shall expose world-state information through a reusable ROS 2 interface.
-
-**Acceptance criterion:** A ROS 2 consumer can receive or request the current world-state representation through the agreed interface.
-
-### FR7: Load the partner-provided simulation environment
-The team shall be able to open the PNNL-provided USD digital twin in the agreed Isaac Sim environment once the HPC configuration is available.
-
-**Acceptance criterion:** The scene loads without blocking asset errors and the expected lab geometry and textures are visible or otherwise verified in the runtime.
+- FR1: Receive synchronized RGB and depth observations from an approved simulated or physical source. Acceptance: replay one sample with timestamps, camera intrinsics and depth units without error.
+- FR2: Detect or segment relevant workspace objects. Acceptance: produce at least one correctly associated instance mask or detection on an agreed labeled sample. A YOLO prototype was demonstrated outside main; SAM 2 integration is pending.
+- FR3: Maintain persistent object identity as observations arrive. Partial evidence: `test_update_object_reuses_existing_identity` checks updating a supplied ID without duplicates; association across sensor frames remains unimplemented.
+- FR4: Store and query 3D object position. Partial evidence: the same test verifies an updated supplied position. Estimating map-frame coordinates from RGB-D masks and poses remains unimplemented.
+- FR5: Retain last-known state through temporary occlusion. Acceptance: a scripted absence and reappearance preserves the correct ID and last-known position without duplication.
+- FR6: Expose world state through ROS 2. Acceptance: a subscriber receives the expected valid ID and updated state for each scripted observation change.
+- FR7: Load the approved simulation scene. Acceptance: headless Isaac Sim loads the lab scene and produces inspectable outputs. Team-reported simulation imagery demonstrates this component; exact runtime versions still need documentation.
+- FR8: Estimate camera pose and localize objects in a common map frame. Acceptance: RTAB-Map or an agreed alternative produces a pose/map from a calibrated sequence; an object observation is transformed into the map frame using aligned depth, calibration and pose.
 
 ## Non-functional requirements
-
-- Favor a simple, maintainable design over unnecessary complexity.
-- Keep perception, tracking, and world-state components modular enough to test independently.
-- Keep repository setup reproducible from a clean clone.
-- Do not commit credentials or partner-confidential information.
-- Avoid committing partner-provided digital-twin assets to the public repository unless PNNL explicitly approves redistribution.
+- Keep components modular, with documented inputs, outputs, units, timestamps and frame conventions.
+- Provide reproducible installation, sample-data tests and an inspectable output; record dependency versions and experiment settings.
+- Preserve identity and last-known state over time; report failures and uncertainty rather than inventing detections.
+- Never commit credentials, confidential material or partner-provided assets without explicit redistribution approval.
 
 ## Constraints
-
-- The project is sponsored by PNNL and must respect partner confidentiality and redistribution requirements.
-- The project is being built from scratch rather than extending an inherited product codebase.
-- PNNL has provided a USD digital twin and texture assets, but the team has not yet validated the scene on the intended HPC environment.
-- The team is targeting Isaac Sim 6.1 for the current digital-twin work.
-- Isaac Sim 6.1 officially supports ROS 2 Humble and Jazzy. NVIDIA recommends Jazzy on Ubuntu 24.04; Humble is supported on Ubuntu 22.04.
-- The exact HPC GPU, driver, Ubuntu, CUDA, and ROS 2 configuration still needs to be verified.
-- Physical RGB-D hardware availability remains an external dependency.
+- Research capstone built from scratch for PNNL; the intended research compute target remains OSU HPC.
+- Access to the partner scene, hardware and compute environment is subject to partner/institutional permissions.
+- Isaac Sim, ROS 2, RTAB-Map, SAM 2 and ZED SDK must be compatible with available OS, GPU, driver and CUDA versions; exact installed versions are not yet verified together.
+- The camera is available, but suitable synchronized sensor data and calibration must be verified. The 500 training images and three separate SLAM sequences are not yet proven sufficient for the integrated pipeline.
+- Restricted datasets must remain in approved storage; public reproducibility uses an approved sample or independently generated fixture.
 
 ## Success metrics
+Initial milestone: run one approved sample end to end on the intended compute target and save inspectable world-state output and a job log tied to the commit. CI must assert a known result and the quickstart must work from a clean clone. The present CI covers only supplied-ID position updates, not full sensor processing.
 
-Initial walking-skeleton success metrics:
-
-- CI passes on the named checkpoint commit.
-- At least one known-result automated test would fail if its covered behavior broke.
-- The documented quickstart works from a clean clone.
-- The PNNL-provided USD scene can be opened in the agreed Isaac Sim/HPC environment once that environment is available.
-- The first end-to-end research pipeline can process an agreed simulated scene observation and produce inspectable object/world-state output.
-
-Later project metrics will cover tracking correctness, occlusion recovery, detection range, object count, and runtime performance after those targets are agreed with PNNL.
+Proposed research targets (November 20, 2026 Workshop 5; confirm final metric wording with team): at least 80% correct annotated-object class and mask IoU >= 0.50 on a frozen evaluation subset; at least 18 of 20 scripted identity/occlusion transitions correct; 10 of 10 scripted ROS 2 state changes received correctly. These are targets, not measured results. Define the fixed sample, matching method and instrumentation before formal evaluation.
 
 ## Non-goals
-
-For Repo Checkpoint 1, the project does not attempt to:
-
-- complete the production perception pipeline;
-- finalize robot motion planning or control;
-- publish the PNNL digital-twin assets;
-- finalize the persistent world-state architecture before the RFC decision is complete;
-- claim that Isaac Sim/HPC integration is working before it has actually been verified.
+Robot motion planning or control; production-ready general-purpose perception at the fall checkpoint; unapproved public distribution of partner data; selecting a final data model without prototype evidence.
 
 ## Open questions
-
-- What exact HPC GPU, driver, CUDA, Ubuntu, and Isaac Sim configuration will be used?
-- Will the ROS 2 environment use Humble on Ubuntu 22.04 or Jazzy on Ubuntu 24.04?
-- What simulated sensor outputs should be produced from the digital twin for the first walking skeleton?
-- Which vision model best fits the agreed Isaac Sim, ROS 2, Ubuntu, and GPU environment?
-- What detection distance should the system support?
-- How many relevant objects should the system handle in a single frame?
-- What final ROS 2 message/service interface will expose the world state?
-- What final representation will be used for persistent world-state storage?
+Exact runtime versions and ROS 2 bridge; availability of metric depth, intrinsics, timestamps and transforms; SAM 2 prompting/association and model compatibility; RTAB-Map input requirements and odometry; ownership of 3D localization; final world-state schema and ROS interfaces; realistic detection range and object counts; evaluation split and partner-approved deployment criteria.
